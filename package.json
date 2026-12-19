@@ -14,6 +14,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./pure": {
+      "types": "./dist/pure.d.ts",
+      "import": "./dist/pure.js",
+      "default": "./dist/pure.js"
+    },
     "./styles.css": "./dist/v3r-front.css",
     "./vite": {
       "types": "./dist/vite/index.d.ts",
@@ -30,7 +35,7 @@
     "./dist/index.browser.js"
   ],
   "scripts": {
-    "build": "vite build && node scripts/inject-css-import.mjs && vite build --config vite.config.node.ts && vite build --config vite.config.tooling.ts && tsc -p tsconfig.build.json && node scripts/verify-dist.mjs",
+    "build": "vite build && node scripts/inject-css-import.mjs && vite build --config vite.config.node.ts && vite build --config vite.config.tooling.ts && vite build --config vite.config.pure.ts && tsc -p tsconfig.build.json && node scripts/verify-dist.mjs && node scripts/verify-consumers.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "prepare": "npm run build"

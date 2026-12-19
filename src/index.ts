@@ -11,3 +11,6 @@ export type { GroupNode, NavNode, NavTree, ScreenNode } from './types'
 
 export { canOpen } from './access'
 export type { AccessMap } from './access'
+
+export { buildRestUrl } from './rest'
+export type { RestParams, RestParamValue } from './rest'

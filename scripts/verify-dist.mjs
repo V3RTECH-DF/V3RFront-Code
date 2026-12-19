@@ -20,7 +20,15 @@ function ok(message) {
   console.log(`[verify-dist] ok: ${message}`)
 }
 
-const requiredFiles = ['index.js', 'index.browser.js', 'index.d.ts', 'v3r-front.css']
+const requiredFiles = [
+  'index.js',
+  'index.browser.js',
+  'index.d.ts',
+  'v3r-front.css',
+  'pure.js',
+  'pure.d.ts',
+  'assets/exo2-variable-latin.woff2',
+]
 for (const file of requiredFiles) {
   const path = resolve(dist, file)
   if (!existsSync(path)) {
@@ -109,11 +117,38 @@ if (existsSync(cssPath)) {
     ok('dist/v3r-front.css não referencia Tailwind')
   }
 
-  if (!css.includes('data:font/woff2;base64,')) {
-    fail('dist/v3r-front.css não embarca a fonte como base64 (contrato §3)')
+  // A fonte sai como ARQUIVO (V3RCore-Code#48, contrato §3), nunca em base64:
+  // o CSS a referencia por caminho relativo e o arquivo existe no dist.
+  if (css.includes('data:font/')) {
+    fail('dist/v3r-front.css embarca a fonte como base64 — deveria referenciar o arquivo (contrato §3)')
   } else {
-    ok('dist/v3r-front.css embarca a fonte como base64')
+    ok('dist/v3r-front.css não embarca fonte em base64')
   }
+  if (!/url\(\.\/assets\/exo2-variable-latin\.woff2\)/.test(css)) {
+    fail('dist/v3r-front.css não referencia ./assets/exo2-variable-latin.woff2 por caminho relativo')
+  } else {
+    ok('dist/v3r-front.css referencia a fonte por caminho relativo')
+  }
+  const fontDist = resolve(dist, 'assets/exo2-variable-latin.woff2')
+  const fontSrc = resolve(root, 'assets/fonts/exo2-variable-latin.woff2')
+  if (existsSync(fontDist) && !readFileSync(fontDist).equals(readFileSync(fontSrc))) {
+    fail('dist/assets/exo2-variable-latin.woff2 difere da fonte em assets/fonts/')
+  }
+}
+
+// O subcaminho `@v3rtech/v3r-front/pure` (V3RFront-Code#1): só funções puras —
+// sem CSS, sem React, sem rastro da ferramenta de build.
+const purePath = resolve(dist, 'pure.js')
+if (existsSync(purePath)) {
+  const pure = readFileSync(purePath, 'utf8')
+  if (/\.css/i.test(pure)) fail('dist/pure.js referencia CSS — o subcaminho puro precisa ficar livre disso')
+  else ok('dist/pure.js não referencia CSS')
+  if (/from\s*['"]react/.test(pure) || /ReactCurrentDispatcher|react\.element/.test(pure)) {
+    fail('dist/pure.js importa ou embute React — o subcaminho puro não pode')
+  } else {
+    ok('dist/pure.js não importa React')
+  }
+  checkNoBuildToolingLeak(purePath, 'dist/pure.js')
 }
 
 // A ferramenta de build (`@v3rtech/v3r-front/vite`, PostCSS incluso) não

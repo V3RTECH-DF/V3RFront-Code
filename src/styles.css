@@ -23,9 +23,14 @@
  * texto mais escuro + peso.
  */
 
+/*
+ * `?no-inline`: em modo lib o Vite embute todo asset em base64 por padrão; o
+ * sufixo força a fonte a sair como arquivo (`dist/assets/`), referenciado por
+ * caminho relativo (V3RCore-Code#48, contrato §3). Não remover.
+ */
 @font-face {
   font-family: 'Exo 2';
-  src: url('../assets/fonts/exo2-variable-latin.woff2') format('woff2-variations');
+  src: url('../assets/fonts/exo2-variable-latin.woff2?no-inline') format('woff2-variations');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
