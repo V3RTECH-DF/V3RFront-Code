@@ -38,13 +38,13 @@ export type RestParams = Record<string, RestParamValue>
  * que o caminho tenha trazido. A URL montada é a única fonte de verdade sobre
  * onde a consulta já começou, venha o `?` de onde vier.
  *
- * Mais de um `?` na base montada (ex.: caminho com consulta embutida no
- * permalink simples): LANÇA erro, não conserta. Sem ambiguidade só há um `?`
- * possível, e quando há dois não dá para saber qual deles o chamador quis —
- * adivinhar um separador produz uma chamada que "funciona" com o parâmetro
- * errado, e devolver como veio produz o 404 silencioso que esta função existe
- * para impedir. Erro alto no desenvolvimento é o mais barato. Passe a consulta
- * em `params`, nunca dentro de `path`.
+ * Consulta escrita DENTRO do caminho (`itens?status=ativo`) é separada e
+ * entra antes de `params` (V3RFront-Code#4). Até a 0.9.0 isso lançava erro,
+ * mas só com permalink simples: no bonito, que é o do desenvolvimento, a URL
+ * saía certa, e o erro estourava no site do cliente. O `?` do caminho não é
+ * ambíguo, porque o caminho é do plugin e tudo depois dele é consulta.
+ * Continua lançando erro a RAIZ com mais de um `?`, porque essa vem do site e
+ * não há como saber qual deles vale.
  *
  * Pura: mesma entrada, mesma saída, sem efeito nenhum e sem depender de DOM.
  *
@@ -54,16 +54,19 @@ export type RestParams = Record<string, RestParamValue>
  * @param params    Parâmetros de consulta; ver {@link RestParamValue}.
  */
 export function buildRestUrl(restRoot: string, namespace: string, path: string, params: RestParams = {}): string {
-  const base = `${restRoot.replace(/\/+$/, '')}/${trimSlashes(namespace)}/${trimSlashes(path)}`
+  const corte = path.indexOf('?')
+  const rota = corte === -1 ? path : path.slice(0, corte)
+  const consultaDoCaminho = corte === -1 ? '' : path.slice(corte + 1)
+  const base = `${restRoot.replace(/\/+$/, '')}/${trimSlashes(namespace)}/${trimSlashes(rota)}`
 
   if (base.split('?').length > 2) {
     throw new Error(
       `buildRestUrl: a URL montada tem mais de um \`?\` (${base}). ` +
-        'Passe a consulta em `params`, não dentro do caminho, e confira a raiz REST recebida.'
+        'Confira a raiz REST recebida do WordPress.'
     )
   }
 
-  const query = new URLSearchParams()
+  const query = new URLSearchParams(consultaDoCaminho)
   for (const [key, value] of Object.entries(params)) {
     if (value === null || value === undefined) continue
     if (Array.isArray(value)) {

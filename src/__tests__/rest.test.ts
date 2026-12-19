@@ -125,20 +125,33 @@ describe('buildRestUrl — parâmetros', () => {
   })
 })
 
-describe('buildRestUrl — mais de um `?` (decisão: recusa, não conserta)', () => {
-  it('raiz com `?` e caminho com `?` no permalink simples lança erro explícito', () => {
-    // Era o defeito original, só que escrito pelo chamador. Consertar sozinho
-    // exigiria adivinhar qual `?` era o certo; devolver a URL como está seria
-    // um 404 silencioso, o pior resultado. Falha alto, no desenvolvimento.
-    expect(() => buildRestUrl(RAIZ_SIMPLES, 'meu/v1', 'itens?status=ativo', { page: 2 })).toThrow(/mais de um `\?`/)
+describe('buildRestUrl — consulta escrita dentro do caminho (V3RFront-Code#4)', () => {
+  // Até a 0.9.0 isto lançava erro, mas SÓ com permalink simples: no permalink
+  // bonito, que é o do desenvolvimento, passava. O "erro alto no
+  // desenvolvimento" estourava no site do cliente. O `?` do caminho não é
+  // ambíguo: o caminho é do plugin, então tudo depois dele é consulta.
+  it('permalink simples: a consulta do caminho vira parâmetro, com um `?` só', () => {
+    expect(buildRestUrl(RAIZ_SIMPLES, 'meu/v1', 'itens?status=ativo', { page: 2 })).toBe(
+      'https://site.test/?rest_route=/meu/v1/itens&status=ativo&page=2'
+    )
   })
 
-  it('recusa também sem parâmetros (a URL já nasce errada)', () => {
-    expect(() => buildRestUrl(RAIZ_SIMPLES, 'meu/v1', 'itens?status=ativo')).toThrow()
+  it('permalink bonito: mesma consulta, mesma ordem', () => {
+    expect(buildRestUrl(RAIZ_BONITA, 'meu/v1', 'itens?status=ativo', { page: 2 })).toBe(
+      'https://site.test/wp-json/meu/v1/itens?status=ativo&page=2'
+    )
   })
 
-  it('lado "não deve": um só `?` na base nunca é recusado', () => {
-    expect(() => buildRestUrl(RAIZ_SIMPLES, 'meu/v1', 'itens', { page: 2 })).not.toThrow()
-    expect(() => buildRestUrl(RAIZ_BONITA, 'meu/v1', 'itens?status=ativo', { page: 2 })).not.toThrow()
+  it('sem params e com consulta já codificada no caminho, preserva o valor', () => {
+    expect(buildRestUrl(RAIZ_SIMPLES, 'meu/v1', 'itens/?q=a%20b')).toBe('https://site.test/?rest_route=/meu/v1/itens&q=a+b')
+  })
+
+  it('lado "não deve": nunca sai URL com dois `?`', () => {
+    const url = buildRestUrl(RAIZ_SIMPLES, 'meu/v1', 'itens?status=ativo', { page: 2 })
+    expect(url.split('?').length).toBe(2)
+  })
+
+  it('raiz REST com mais de um `?` continua recusada: essa não é do plugin', () => {
+    expect(() => buildRestUrl('https://site.test/?a=1?rest_route=/', 'meu/v1', 'itens')).toThrow(/mais de um `\?`/)
   })
 })

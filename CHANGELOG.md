@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 Até a v0.8.0 o histórico do pacote está no índice de componentes da família (`V3RCore-Code/docs/componentes-da-familia.md`) e nas issues de cada versão.
 
+## [0.9.1] — 2026-12-19
+
+### Corrigido
+- **Consulta escrita no caminho da chamada REST** (V3RFront-Code#4): `buildRestUrl(raiz, 'meu/v1', 'itens?status=ativo')` passa a funcionar nos dois tipos de link permanente. Antes, a chamada dava erro só em site com link permanente simples, nunca no ambiente de desenvolvimento. Quem tinha um adaptador para separar a consulta pode mantê-lo ou removê-lo.
+- **Pacote pronto sem o script de compilação**: o arquivo `.tgz` anexado à versão não declara mais o `prepare`, que o npm avisava como bloqueado na instalação. O pacote já vem compilado.
+
 ## [0.9.0] — 2026-12-19
 
 ### Adicionado
