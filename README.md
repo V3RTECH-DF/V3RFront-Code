@@ -29,12 +29,36 @@ Os dois versionam separado, e um não arrasta o outro.
 
 ## Instalação
 
+A partir da **v0.9.0**, cada versão traz o pacote pronto anexado ao release do
+GitHub. Instale por ele, não por git:
+
 ```
-npm install github:V3RTECH-DF/V3RFront-Code#v0.1.0
+npm install https://github.com/V3RTECH-DF/V3RFront-Code/releases/download/v0.9.0/v3rtech-v3r-front-0.9.0.tgz
 ```
 
-Fixe sempre uma tag. Sem ela, o build de cada máquina pega um estado diferente
-da branch principal.
+e no `.npmrc` do plugin, ao lado do `allow-git=root` da casa:
+
+```
+allow-remote=root
+```
+
+**Por quê (V3RFront-Code#3):** o npm recusa, por padrão, dependência de git —
+e erra ao trocar a tag de uma dependência que já está no lock (`EALLOWGIT`
+"non-root packages of type git", mesmo sendo dependência da raiz). No npm 12
+ele também não roda o build de instalação, então o pacote baixado por git
+chega **sem** o `dist`. O `.tgz` do release já traz o `dist`, fica no lock com
+a soma de integridade, e o `npm ci` funciona com `allow-remote=root`.
+
+**Para subir de versão:** troque o número nas duas partes do endereço
+(`/download/vX.Y.Z/` e `v3rtech-v3r-front-X.Y.Z.tgz`) e rode `npm install`.
+
+**Quem ainda está na forma por git** (`github:V3RTECH-DF/V3RFront-Code#vX.Y.Z`)
+e precisar trocar a tag sem migrar: rode uma vez `npm install --allow-git=all`
+(grava o lock) e depois o `npm ci` volta a funcionar com `allow-git=root`. Só
+vale em npm que roda o build de instalação (npm 11); no 12, migre para o `.tgz`.
+
+Fixe sempre uma versão. Sem ela, o build de cada máquina pega um estado
+diferente.
 
 ## Uso
 
