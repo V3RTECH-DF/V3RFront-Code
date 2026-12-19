@@ -288,14 +288,22 @@ try {
   )
 
   // Controle negativo do caminho: base padrão do Vite ('/') quebra no WordPress
-  // — o caminho sai absoluto e o plugin de build avisa.
-  const warnings = []
-  const absolute = await buildConsumer({ ...fontConsumer, plugins: cascadeFix('#raiz'), base: '/', warnings })
+  // — sem o cascadeFix o caminho sai absoluto; com ele, o build FALHA com a
+  // explicação (aviso passaria despercebido e a fonte trocaria em silêncio).
+  const absolute = await buildConsumer({ ...fontConsumer, base: '/' })
   check(/url\(\/assets\//.test(cssText(absolute, cssFiles(absolute)[0])), "controle negativo: com base '/' o caminho da fonte sai absoluto", "controle negativo falhou: com base '/' o caminho continuou relativo")
-  check(warnings.some((w) => /`base` do Vite é '\/'/.test(w)), "com base '/' o cascadeFix avisa que a fonte não carregará no WordPress", "com base '/' o cascadeFix NÃO avisou")
-  const quiet = []
-  await buildConsumer({ ...fontConsumer, plugins: cascadeFix('#raiz'), base: './', warnings: quiet })
-  check(!quiet.some((w) => /`base` do Vite/.test(w)), "com base './' não há aviso", "com base './' houve aviso indevido")
+  let refusal = ''
+  try {
+    await buildConsumer({ ...fontConsumer, plugins: cascadeFix('#raiz'), base: '/' })
+  } catch (e) {
+    refusal = String(e?.message ?? e)
+  }
+  check(/`base` do Vite é '\/'/.test(refusal), "com base '/' o cascadeFix falha o build explicando que a fonte não carregará no WordPress", "com base '/' o cascadeFix NÃO falhou o build")
+  for (const okBase of ['./', '']) {
+    const quiet = []
+    await buildConsumer({ ...fontConsumer, plugins: cascadeFix('#raiz'), base: okBase, warnings: quiet })
+    check(!quiet.some((w) => /`base` do Vite/.test(w)), `com base '${okBase}' o build passa sem aviso`, `com base '${okBase}' houve aviso indevido`)
+  }
 } catch (error) {
   fail(`erro inesperado ao construir consumidores fictícios: ${error.stack ?? error.message}`)
 } finally {
