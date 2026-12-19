@@ -85,8 +85,8 @@ sistema, **sem erro nenhum** (medido em Chromium: base `./` → 200 em
 `/wp-content/plugins/x/dist/assets/...`; base `/` → 404 em `/assets/...`). Com
 `base: './'` o caminho é relativo ao **arquivo CSS que o plugin enfileira**, que é
 onde o navegador o resolve — painel no wp-admin ou página pública, o arquivo da
-fonte fica na mesma pasta que o CSS. O `cascadeFix` avisa no build quando vê o
-CSS do pacote com `base: '/'`.
+fonte fica na mesma pasta que o CSS. O `cascadeFix` **falha o build** quando vê o
+CSS do pacote com `base: '/'` (aviso passaria despercebido, e a fonte trocaria em silêncio no site). `base: ''` também é relativo e passa.
 
 ⚠️ Consumidor que sobe o `build.assetsInlineLimit` acima do tamanho da fonte (~55 KB) volta a
 embutir a fonte no CSS dele (a escolha é do consumidor; o pacote não a impede).

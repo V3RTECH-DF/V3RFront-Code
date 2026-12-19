@@ -93,8 +93,10 @@ export function rescopeVendorCssPlugin(scope: CascadeScope): Plugin {
         // base padrão `/` o caminho sai absoluto (`/assets/...`) e no
         // wp-admin aponta para a raiz do site, onde a fonte não está: cai na
         // fonte do sistema, sem erro nenhum. `base: './'` deixa o caminho
-        // relativo ao CSS que o plugin enfileira (contrato §3).
-        this.warn(
+        // relativo ao CSS que o plugin enfileira (contrato §3). Falha o build
+        // em vez de só avisar: aviso de build passa despercebido, e o
+        // sintoma (fonte trocada em silêncio) só apareceria no site.
+        this.error(
           "[v3r-front] `base` do Vite é '/': a fonte Exo 2 sairá com caminho absoluto e não carregará no " +
             "WordPress. Use `base: './'` (caminho relativo ao CSS enfileirado) — contrato do pacote, §3."
         )
