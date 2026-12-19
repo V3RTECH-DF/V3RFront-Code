@@ -29,7 +29,7 @@ Os dois versionam separado, e um não arrasta o outro.
 
 ## Instalação
 
-A partir da **v0.9.0**, cada versão traz o pacote pronto anexado ao release do
+A partir da **v0.8.0**, cada versão traz o pacote pronto anexado ao release do
 GitHub. Instale por ele, não por git:
 
 ```
