@@ -47,5 +47,10 @@ quiser controlar o carregamento do CSS separadamente pode importar
 `@v3rtech/v3r-front/styles.css` explicitamente; importar os dois não duplica
 nada.
 
+Só as funções puras (`canOpen`, `buildRestUrl`), sem o CSS dos componentes:
+`import { canOpen, buildRestUrl } from '@v3rtech/v3r-front/pure'`. No Vite do
+consumidor use `base: './'` — a fonte Exo 2 é arquivo, copiado para o `dist`
+dele, e o caminho precisa ser relativo ao CSS enfileirado.
+
 O contrato completo — propriedades, forma da árvore, cor de destaque e a régua
 de tamanhos — está em `docs/contrato-do-pacote.md`.

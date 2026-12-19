@@ -64,6 +64,36 @@ nada muda: a regra de base (nowrap/ellipsis, linha única) segue valendo.
 **Exo 2**, embarcada no pacote (`assets/fonts/exo2-variable-latin.woff2`, fonte
 variável, latin + latin-ext).
 
+### A fonte é arquivo, não base64 (a partir da v0.9.0, V3RCore-Code#48)
+
+Até a v0.8.0 a fonte (~55KB) ia embutida em base64 no CSS do pacote, e cada
+folha de cada bundle que importava o pacote carregava a própria cópia: medido no
+V3REvent, cada folha passou de ~7 kB para ~65 kB gzip. A partir da v0.9.0 o CSS
+publicado (`dist/v3r-front.css`) referencia a fonte por **caminho relativo**
+(`url(./assets/exo2-variable-latin.woff2)`) e o arquivo viaja em
+`dist/assets/`. O build do **consumidor** resolve esse caminho, **copia a fonte
+para o `dist` dele** e reescreve a `url()` — nenhum plugin depende de arquivo
+servido por outro (o isolamento da fronteira com a v3r-core, ver `README.md`).
+O nome do arquivo leva o hash do conteúdo, então painel e site do mesmo plugin
+que saiam na mesma pasta `dist` compartilham o arquivo no cache do navegador; o CSS volta ao tamanho das regras (medido no fixture do
+`verify-consumers`: 78 KB com a fonte embutida → 6,6 KB).
+
+⚠️ **O consumidor precisa de `base: './'` no Vite.** Com a `base` padrão (`/`) a
+`url()` sai absoluta (`/assets/exo2-...woff2`) e no WordPress aponta para a raiz
+do site, onde a fonte não está: a requisição dá 404 e a tela cai na fonte do
+sistema, **sem erro nenhum** (medido em Chromium: base `./` → 200 em
+`/wp-content/plugins/x/dist/assets/...`; base `/` → 404 em `/assets/...`). Com
+`base: './'` o caminho é relativo ao **arquivo CSS que o plugin enfileira**, que é
+onde o navegador o resolve — painel no wp-admin ou página pública, o arquivo da
+fonte fica na mesma pasta que o CSS. O `cascadeFix` avisa no build quando vê o
+CSS do pacote com `base: '/'`.
+
+⚠️ Consumidor que sobe o `build.assetsInlineLimit` acima do tamanho da fonte (~55 KB) volta a
+embutir a fonte no CSS dele (a escolha é do consumidor; o pacote não a impede).
+
+O `cascadeFix` não toca no `@font-face` (só reescreve regras de seletor), então a
+fonte funciona igual com ou sem ele.
+
 O **chrome do pacote** (`FamilyHeader`, `FamilyNav`, `AdminNotices`) usa a Exo 2
 sempre, sem o consumidor fazer nada — é o CSS próprio das classes `.v3r-header`,
 `.v3r-nav-*` e `.v3r-admin-notices`.
@@ -341,6 +371,25 @@ se por acaso for um executor Node, estoura na hora — alto e visível. O contr�
 (apontar para a variante sem CSS) devolveria a tela desmontada em silêncio, que é
 o defeito que esta versão existe para fechar.
 
+### Subcaminho `@v3rtech/v3r-front/pure` — funções puras sem CSS (a partir da v0.9.0, V3RFront-Code#1)
+
+Importar `canOpen` do import principal, no navegador, leva junto o CSS inteiro dos
+componentes (`import './v3r-front.css'` incondicional na variante `browser`) —
+medido no V3RHelp: o CSS final do painel foi de 38,45KB para 114,35KB só por
+adotar a guarda de rota. O subcaminho **`@v3rtech/v3r-front/pure`** exporta só as
+funções puras — `canOpen` (+ `AccessMap`) e `buildRestUrl` (+ `RestParams`,
+`RestParamValue`) — e **nunca** importa CSS, React ou componente. Quem adota só a
+guarda de rota ou só a montagem de chamada REST importa dele.
+
+O nome é `pure` (e não `access`) porque o subcaminho abriga também a montagem de
+URL REST, que nada tem a ver com acesso. Função pura nova do pacote entra em
+`src/pure.ts` **e** em `src/index.ts`.
+
+O import principal **não mudou**: continua exportando tudo (inclusive as funções
+puras) e continuando a levar o CSS, como antes. Quem importa só `/pure` não
+recebe CSS nem fonte; o `scripts/verify-consumers.mjs` reprova o build se isso
+deixar de valer (e confere que os tipos resolvem num consumidor TypeScript).
+
 ### `FamilyHeader`
 
 ```ts
@@ -459,6 +508,45 @@ cometeria de boa-fé.
 
 Pura: mesma entrada, mesma saída, sem efeito nenhum. Exportada junto com o
 tipo `AccessMap` de `src/index.ts`.
+
+### Montagem de chamada REST — `buildRestUrl` (a partir da v0.9.0, V3RCore-Code#42)
+
+```ts
+import { buildRestUrl } from '@v3rtech/v3r-front/pure'
+
+buildRestUrl(restRoot, 'meu-plugin/v1', 'itens', { page: 2 })
+// permalink bonito:  https://site/wp-json/meu-plugin/v1/itens?page=2
+// permalink simples: https://site/?rest_route=/meu-plugin/v1/itens&page=2
+```
+
+A raiz (`restRoot`) é a que o WordPress entrega (`rest_url()`, `wpApiSettings.root`);
+o namespace, o caminho e os parâmetros são do plugin. Pura: sem DOM, sem efeito.
+
+⚠️ **O defeito que a peça fecha.** Com permalink simples a raiz já tem `?`;
+concatenar a consulta com outro `?` joga tudo para o valor de `rest_route` e a
+resposta é 404. **Só falha em chamada com parâmetro e só com permalink simples**
+— configuração do site, que não é nossa —, por isso atravessou oito plugins da
+casa (quatro defeituosos) sem ninguém ver. O comentário em `src/rest.ts` explica
+isso e **faz parte da peça**: quem "simplificar" a montagem de volta passa em todo
+teste que não exercite parâmetro e as duas formas de permalink juntos.
+
+A regra: pergunta-se à **URL já montada** (raiz + namespace + caminho) se ela
+contém `?` — se sim `&`, se não `?`. Não se pergunta pelo formato (`rest_route=`)
+nem pela raiz sozinha: a URL montada é a única fonte de verdade sobre onde a
+consulta já começou.
+
+**Decisão: mais de um `?` na URL montada lança erro** (ex.: caminho com consulta
+embutida no permalink simples). Não se conserta (não há como saber qual `?` o
+chamador quis) nem se devolve como veio (seria o 404 silencioso que a peça existe
+para impedir). Um só `?` nunca é recusado — consulta embutida no caminho com
+permalink bonito recebe `&`. Passe a consulta em `params`.
+
+Parâmetros: `null`/`undefined` são omitidos (`0`, `false` e `''` são enviados);
+lista vira `chave[]` repetida (como o WordPress lê); chave e valor são codificados.
+
+**Prova (`src/__tests__/rest.test.ts`):** o teste exercita chamada COM parâmetro
+nas duas formas e confere o que o servidor veria (rota e parâmetros), com controle
+negativo que mostra a concatenação ingênua falhando no permalink simples.
 
 ## 13. Ferramenta de build — `@v3rtech/v3r-front/vite` (a partir da v0.6.0)
 
@@ -790,6 +878,36 @@ bundle do mesmo plugin**: um plugin com painel e área pública em builds
 separados (dois `vite.config.ts`, duas raízes) chama `cascadeFix` uma vez
 para cada `vite.config.ts`, passando o id de cada raiz — cada chamada ancora
 só naquela raiz, sem as duas se confundirem.
+
+### Várias entradas no mesmo build — raiz por entrada (a partir da v0.9.0, V3RCore-Code#47)
+
+Painel e página pública no mesmo `vite build` (duas entradas, duas raízes):
+passe ao `cascadeFix` um **mapa nome-da-entrada → raiz** em vez de uma string. O
+nome é a chave de `build.rollupOptions.input`:
+
+```ts
+export default defineConfig({
+  base: './',
+  plugins: [react(), ...cascadeFix({ painel: '#meu-plugin-admin', publico: '#meu-plugin-site' })],
+  build: { rollupOptions: { input: { painel: 'src/painel.tsx', publico: 'src/publico.tsx' } } },
+})
+```
+
+- Cada CSS é ancorado **só** na raiz da própria entrada (descoberta pelo que a
+  entrada importa, estática e dinamicamente).
+- **Entrada ausente do mapa fica intocada**: o CSS dela sai idêntico, byte a byte,
+  ao build sem `cascadeFix` — é o caso da página pública sem o pacote (provado no
+  `scripts/verify-consumers.mjs`, com controle negativo: o `cascadeFix` global de
+  antes alterava esse CSS).
+- Falha alto, em vez de corrigir errado em silêncio: chave que não é entrada do
+  build (erro de digitação); CSS do pacote numa entrada sem raiz declarada; e um
+  mesmo arquivo de CSS alcançado por entradas com raízes diferentes (CSS
+  compartilhado só tem uma raiz — nesse caso, um `vite.config` por raiz).
+- Vale só no **build**: no servidor de desenvolvimento nada é re-escopado (o
+  desembrulho de `@layer` também é só de build).
+
+A forma antiga — uma string, um `vite.config` por raiz — **continua valendo e não
+mudou**; um build de uma entrada produz o mesmo CSS pelas duas formas.
 
 ⚠️ `cascadeFix` cobre o caso comum (bundle único, que importa e re-escopa o
 CSS do pacote). Um bundle que **não** importa `@v3rtech/v3r-front` não

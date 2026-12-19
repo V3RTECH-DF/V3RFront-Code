@@ -6,11 +6,20 @@ import { defineConfig } from 'vite'
 const rootDir = import.meta.dirname
 
 export default defineConfig({
+  // Caminhos relativos no CSS publicado (`url(./assets/...)`), e não
+  // `/assets/...`: o CSS vai ser reprocessado pelo build do consumidor, que
+  // resolve o caminho relativo ao próprio arquivo (V3RCore-Code#48).
+  base: './',
   plugins: [react()],
   build: {
-    // A fonte variável (~55KB) precisa ficar embarcada no CSS como base64
-    // (contrato §3) — o limite cobre esse arquivo com folga.
-    assetsInlineLimit: 100_000,
+    // A fonte variável (~55KB) NÃO é embarcada em base64 no CSS (V3RCore-Code#48):
+    // sai como arquivo (`dist/assets/exo2-variable-latin.woff2`), referenciado
+    // pelo CSS por caminho relativo e copiado para o `dist` do CONSUMIDOR pelo
+    // build dele — nenhum plugin depende de arquivo servido por outro (contrato
+    // §3). ⚠️ Em modo lib o Vite IGNORA `assetsInlineLimit` e embute todo asset;
+    // quem impede é o `?no-inline` na `url()` de `src/styles.css`. O nome fixo
+    // (sem hash) deixa o `verify-dist` conferir o arquivo — o Vite do
+    // consumidor re-hasheia pelo conteúdo.
     lib: {
       // `src/entry.ts` é a entrada "browser" — embarca `import
       // './styles.css'`, e por isso é a que o `scripts/inject-css-import.mjs`
@@ -35,6 +44,12 @@ export default defineConfig({
     rollupOptions: {
       // React nunca embutido no pacote — é peerDependency (contrato de build).
       external: ['react', 'react-dom', 'react/jsx-runtime'],
+      output: {
+        // CSS fica na raiz do dist (`v3r-front.css`, `exports["./styles.css"]`);
+        // só os demais assets (a fonte) vão para `assets/`.
+        assetFileNames: (info) =>
+          (info.names ?? []).some((name) => name.endsWith('.css')) ? '[name][extname]' : 'assets/[name][extname]',
+      },
     },
   },
   test: {
