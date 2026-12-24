@@ -31,6 +31,8 @@ const requiredFiles = [
   'endereco.d.ts',
   'verificacao.js',
   'verificacao.d.ts',
+  'campos.js',
+  'campos.d.ts',
   'assets/exo2-variable-latin.woff2',
 ]
 for (const file of requiredFiles) {
@@ -173,6 +175,15 @@ if (existsSync(verificacaoPath)) {
   if (/\.css/i.test(readFileSync(verificacaoPath, 'utf8'))) fail('dist/verificacao.js referencia CSS — o subcaminho precisa ficar livre disso')
   else ok('dist/verificacao.js não referencia CSS')
   checkNoBuildToolingLeak(verificacaoPath, 'dist/verificacao.js')
+}
+
+// O subcaminho `@v3rtech/v3r-front/campos`: hooks, com React externo e sem CSS.
+const camposPath = resolve(dist, 'campos.js')
+if (existsSync(camposPath)) {
+  checkReactExternal(camposPath, 'dist/campos.js')
+  if (/\.css/i.test(readFileSync(camposPath, 'utf8'))) fail('dist/campos.js referencia CSS — o subcaminho precisa ficar livre disso')
+  else ok('dist/campos.js não referencia CSS')
+  checkNoBuildToolingLeak(camposPath, 'dist/campos.js')
 }
 
 // A ferramenta de build (`@v3rtech/v3r-front/vite`, PostCSS incluso) não

@@ -4,8 +4,8 @@
 //
 //  A. `@v3rtech/v3r-front/pure` (V3RFront-Code#1): quem importa só as funções
 //     puras NÃO leva o CSS do pacote; o import principal continua levando.
-//     O mesmo vale para `/endereco` (V3RFront-Code#5), que tem hook React, e
-//     para `/verificacao`, que tem hook e componente.
+//     O mesmo vale para `/endereco` (V3RFront-Code#5), que tem hook React, para
+//     `/verificacao`, que tem hook e componente, e para `/campos`.
 //  B. `cascadeFix` com várias entradas (V3RCore-Code#47): cada CSS ancorado só
 //     na raiz da própria entrada, e o CSS da entrada sem raiz declarada
 //     idêntico, byte a byte, ao do build sem `cascadeFix`.
@@ -154,6 +154,46 @@ try {
     `consumidor que importa só /verificacao não recebe CSS nem fonte (CSS: ${kb(totalCssBytes(onlyVerificacao))}, JS sem React: ${kb(jsVerificacao.reduce((n, [, b]) => n + b.length, 0))})`,
     `consumidor que importa só /verificacao recebeu CSS ou fonte: ${[...onlyVerificacao.keys()].join(', ')}`
   )
+
+  const onlyCampos = await buildConsumer({
+    files: {
+      'main.js':
+        "import { useCampoMoeda, useCampoTelefone, useAvisoDeSaida, validarTelefone } from '@v3rtech/v3r-front/campos'\n" +
+        'console.log(useCampoMoeda, useCampoTelefone, useAvisoDeSaida, validarTelefone)\n',
+    },
+    input: { main: 'main.js' },
+  })
+  const jsCampos = [...onlyCampos.entries()].filter(([f]) => f.endsWith('.js'))
+  check(
+    cssFiles(onlyCampos).length === 0 && ![...onlyCampos.keys()].some((f) => f.endsWith('.woff2')),
+    `consumidor que importa só /campos não recebe CSS nem fonte (CSS: ${kb(totalCssBytes(onlyCampos))}, JS sem React: ${kb(jsCampos.reduce((n, [, b]) => n + b.length, 0))})`,
+    `consumidor que importa só /campos recebeu CSS ou fonte: ${[...onlyCampos.keys()].join(', ')}`
+  )
+
+  // Tipos de `/campos`.
+  {
+    counter += 1
+    const dir = resolve(workspace, `consumer-${counter}`)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(
+      resolve(dir, 'uso.ts'),
+      "import { useCampoMoeda, useCampoTelefone, useAvisoDeSaida } from '@v3rtech/v3r-front/campos'\n" +
+        'export function usar(centavos: number | null, telefone: string, aoMudar: (v: number | string) => void): string {\n' +
+        '  useAvisoDeSaida(true).liberar()\n' +
+        '  return useCampoMoeda({ valor: centavos, aoMudar }).texto + useCampoTelefone({ valor: telefone, aoMudar }).digitos\n' +
+        '}\n'
+    )
+    writeFileSync(
+      resolve(dir, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: 'esnext', moduleResolution: 'bundler', target: 'es2022', lib: ['es2022', 'dom'], skipLibCheck: true, types: [] }, include: ['uso.ts'] })
+    )
+    try {
+      execFileSync(process.execPath, [resolve(root, 'node_modules/typescript/bin/tsc'), '-p', dir], { stdio: 'pipe', encoding: 'utf8' })
+      ok('tipos de @v3rtech/v3r-front/campos resolvem num consumidor TypeScript estrito')
+    } catch (error) {
+      fail(`tipos de @v3rtech/v3r-front/campos não resolvem: ${error.stdout ?? error.message}`)
+    }
+  }
 
   // Tipos de `/verificacao`.
   {

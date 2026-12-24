@@ -3,6 +3,15 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 Até a v0.8.0 o histórico do pacote está no índice de componentes da família (`V3RCore-Code/docs/componentes-da-familia.md`) e nas issues de cada versão.
 
+## [0.12.0] — 2026-12-24
+
+### Adicionado
+- **Campos de reais e de telefone sem o cursor pular** (V3RCore-Code#68), pelo caminho `@v3rtech/v3r-front/campos`, sem CSS: `useCampoMoeda` e `useCampoTelefone` aplicam a máscara enquanto a pessoa digita, apaga ou cola, sem jogar o cursor para o fim, e entregam o valor pronto para gravar (centavos e dígitos). As funções sem tela também saem pelo `/pure`.
+- **Aviso ao sair sem salvar** (`useAvisoDeSaida`): enquanto houver alteração não salva, o navegador pergunta antes de fechar a aba, recarregar ou seguir um link do menu do painel; `liberar()` desliga o aviso no envio do formulário.
+
+### Corrigido em relação à origem
+- No campo de reais vazio, digitar 123456 agora dá R$ 1.234,56. Na peça original da V3RLib, a primeira tecla deixava o cursor no lugar errado.
+
 ## [0.11.0] — 2026-12-24
 
 ### Adicionado

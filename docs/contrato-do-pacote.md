@@ -379,7 +379,8 @@ medido no V3RHelp: o CSS final do painel foi de 38,45KB para 114,35KB só por
 adotar a guarda de rota. O subcaminho **`@v3rtech/v3r-front/pure`** exporta só as
 funções puras — `canOpen` (+ `AccessMap`) e `buildRestUrl` (+ `RestParams`,
 `RestParamValue`) —, mais as funções de CEP (`digitosDoCep`, `formatarCep`,
-`validarFormatoCep`, `buscarEnderecoPorCep`; V3RFront-Code#5), e **nunca** importa
+`validarFormatoCep`, `buscarEnderecoPorCep`; V3RFront-Code#5) e as de moeda e
+telefone (ver `/campos`), e **nunca** importa
 CSS, React ou componente. Quem adota só a guarda de rota, a montagem de chamada
 REST ou as funções de CEP importa dele.
 
@@ -445,6 +446,41 @@ Regras:
   **só se ainda estiver no campo do CEP** quando a resposta chega. O campo é
   `refCep`; sem ele, vale o elemento que tinha o foco na última chamada de
   `aoMudarCep` (sem foco nenhum naquele momento, o foco não é movido).
+
+### Subcaminho `@v3rtech/v3r-front/campos` — moeda, telefone e aviso de saída
+
+Sem tela e **sem CSS**; React é o do consumidor. O `verify-consumers` reprova o
+build se isso deixar de valer. O aviso de saída mora aqui porque tem o mesmo
+consumidor (quem tem formulário) e a mesma garantia. Também sai pelo import
+principal; as funções puras, também por `/pure`.
+
+```ts
+parseMoedaBRL(entrada: string): number        // centavos; lança se não for "1.234,56"
+formatarMoedaBRL(centavos: number): string    // "R$ 1.234,56"
+aplicarMascaraBRLComCursor(anterior, novo, cursor): { texto, cursor, centavos }
+digitosDoTelefone(texto: string): string      // até 11, sem +55
+formatarTelefone(texto: string): string
+aplicarMascaraTelefoneComCursor(anterior, novo, cursor): { texto, cursor, digitos }
+validarTelefone(texto: string): boolean
+
+useCampoMoeda({ valor: number | null, aoMudar: (centavos) => void, ref? }): { texto, centavos, propsDoInput }
+useCampoTelefone({ valor: string | null, aoMudar: (digitos) => void, ref? }): { texto, digitos, propsDoInput }
+useAvisoDeSaida(sujo: boolean): { liberar(): void }
+```
+
+**Origem:** `@v3rtech-df/brasil` e `packages/ui` da V3RLib 0.195.0. Diferenças:
+
+- **Cursor da moeda** contado pela direita. Na origem é pela esquerda, e digitar
+  num campo vazio embaralha os dígitos (123456 vira R$ 20.345,61).
+- **Aviso de saída** só com `beforeunload`. O diálogo de três saídas da origem
+  depende de roteador; no wp-admin o menu é navegação de página inteira.
+  `liberar()` existe porque envio clássico de formulário também dispara o aviso.
+- **Hook de moeda** recusa número grande demais para ser exato (a origem não tem
+  campo de moeda no kit).
+
+**Servidor:** `V3R\Core\Brasil\Telefone` e `Moeda` (v3r-core). O vetor comum é
+`src/__tests__/brasil-cases.json`, cópia idêntica do
+`src/Assets/data/brasil-cases.json` da v3r-core; o original é o de lá.
 
 ### Subcaminho `@v3rtech/v3r-front/verificacao` — verificação contra robô
 

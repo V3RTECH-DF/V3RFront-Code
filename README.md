@@ -151,6 +151,57 @@ mudam a mensagem: nada trava. As regras completas estão no contrato.
   quando a resposta chega. Passe `refCep`, e não desabilite o campo do CEP
   durante a busca (campo desabilitado perde o foco; use `readOnly`).
 
+## Dinheiro, telefone e aviso ao sair sem salvar
+
+`@v3rtech/v3r-front/campos`, **sem CSS**: o `<input>` e o formulário são do
+plugin; o hook aplica a máscara, segura o cursor e entrega o que gravar.
+
+```jsx
+import { useState } from 'react'
+import { useAvisoDeSaida, useCampoMoeda, useCampoTelefone, validarTelefone } from '@v3rtech/v3r-front/campos'
+
+export function Cadastro({ salvo, gravar }) {
+  const [form, setForm] = useState(salvo) // { preco: 123456, telefone: '61987654321' }
+  const [sujo, setSujo] = useState(false)
+  const mudar = (parcial) => {
+    setForm((f) => ({ ...f, ...parcial }))
+    setSujo(true)
+  }
+
+  // preço em CENTAVOS; telefone só em dígitos
+  const preco = useCampoMoeda({ valor: form.preco, aoMudar: (preco) => mudar({ preco }) })
+  const telefone = useCampoTelefone({ valor: form.telefone, aoMudar: (telefone) => mudar({ telefone }) })
+  useAvisoDeSaida(sujo)
+
+  async function salvar(evento) {
+    evento.preventDefault()
+    await gravar(form) // o SERVIDOR valida (V3R\Core\Brasil na v3r-core)
+    setSujo(false)
+  }
+
+  return (
+    <form onSubmit={salvar}>
+      <label>Preço <input {...preco.propsDoInput} /></label>
+      <label>Telefone <input {...telefone.propsDoInput} /></label>
+      {telefone.digitos !== '' && !validarTelefone(telefone.digitos) && <p>Informe o telefone com DDD.</p>}
+      <button type="submit">Salvar</button>
+    </form>
+  )
+}
+```
+
+- **Moeda:** os dígitos entram pela direita (digitar `5` dá `R$ 0,05`). Sem
+  valor (`null`) o campo fica vazio; apagar tudo entrega `0`. Campo opcional:
+  guarde `0` como vazio (`aoMudar: (c) => mudar({ preco: c || null })`). Não é
+  para valor negativo.
+- **Aviso de saída:** cobre fechar a aba, recarregar e clicar no menu do
+  wp-admin; a frase é do navegador. Se o **próprio plugin** sai da página com o
+  formulário ainda sujo (envio clássico, redirecionamento depois de salvar),
+  chame antes `const { liberar } = useAvisoDeSaida(sujo)` → `liberar()`, depois
+  da validação. Não vale para troca de tela interna do plugin (sem recarregar).
+- As funções puras (`parseMoedaBRL`, `formatarMoedaBRL`, `formatarTelefone`,
+  `validarTelefone`, as máscaras com cursor) também estão em `/pure`, sem React.
+
 ## Verificação contra robô
 
 `@v3rtech/v3r-front/verificacao` protege formulário público, sem sessão: o

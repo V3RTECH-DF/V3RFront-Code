@@ -1,6 +1,6 @@
 {
   "name": "@v3rtech/v3r-front",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Peça de tela compartilhada pelos plugins WordPress da família V3RTECH/RIT: cabeçalho, navegação e área de avisos do painel.",
   "license": "UNLICENSED",
   "type": "module",
@@ -29,6 +29,11 @@
       "import": "./dist/verificacao.js",
       "default": "./dist/verificacao.js"
     },
+    "./campos": {
+      "types": "./dist/campos.d.ts",
+      "import": "./dist/campos.js",
+      "default": "./dist/campos.js"
+    },
     "./styles.css": "./dist/v3r-front.css",
     "./vite": {
       "types": "./dist/vite/index.d.ts",
@@ -45,7 +50,7 @@
     "./dist/index.browser.js"
   ],
   "scripts": {
-    "build": "vite build && node scripts/inject-css-import.mjs && vite build --config vite.config.node.ts && vite build --config vite.config.tooling.ts && vite build --config vite.config.pure.ts && vite build --config vite.config.endereco.ts && vite build --config vite.config.verificacao.ts && tsc -p tsconfig.build.json && node scripts/verify-dist.mjs && node scripts/verify-consumers.mjs",
+    "build": "vite build && node scripts/inject-css-import.mjs && vite build --config vite.config.node.ts && vite build --config vite.config.tooling.ts && vite build --config vite.config.pure.ts && vite build --config vite.config.endereco.ts && vite build --config vite.config.verificacao.ts && vite build --config vite.config.campos.ts && tsc -p tsconfig.build.json && node scripts/verify-dist.mjs && node scripts/verify-consumers.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "prepare": "npm run build"

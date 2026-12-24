@@ -21,3 +21,6 @@ export type { RestParams, RestParamValue } from './rest'
 
 export { digitosDoCep, formatarCep, validarFormatoCep, buscarEnderecoPorCep } from './cep'
 export type { EnderecoPorCep, ResultadoBuscaCep, OpcoesBuscaCep } from './cep'
+
+export { parseMoedaBRL, formatarMoedaBRL, aplicarMascaraBRLComCursor } from './brasil'
+export { digitosDoTelefone, formatarTelefone, aplicarMascaraTelefoneComCursor, validarTelefone } from './brasil'
