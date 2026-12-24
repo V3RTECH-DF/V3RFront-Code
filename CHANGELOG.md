@@ -3,6 +3,14 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 Até a v0.8.0 o histórico do pacote está no índice de componentes da família (`V3RCore-Code/docs/componentes-da-familia.md`) e nas issues de cada versão.
 
+## [0.11.0] — 2026-12-24
+
+### Adicionado
+- **Verificação contra robô** (V3RCore-Code#69), pelo caminho `@v3rtech/v3r-front/verificacao`, sem CSS: o componente `VerificacaoHumana` e o hook `useProvaHumana` resolvem o desafio da rota do plugin (v3r-core 0.31.0) e entregam a prova no campo `provaHumana`. Anuncia o andamento para leitor de tela, oferece "Tentar de novo" pelo teclado e pede outro desafio perto de vencer; `renovar()` pede outra prova depois de um envio. Exige HTTPS no site.
+
+### Alterado
+- **Endereço pelo CEP:** CEP de cidade, sem rua, agora limpa a rua e o bairro que vieram do CEP anterior; o que a pessoa digitou fica. O foco só vai ao número se a pessoa ainda estiver no campo do CEP (`refCep` opcional diz qual é ele).
+
 ## [0.10.0] — 2026-12-24
 
 ### Adicionado

@@ -39,11 +39,13 @@ interface Props {
   aoEncontrar?: () => void
   aoMudou?: (v: Endereco) => void
   comRef?: boolean
+  comRefCep?: boolean
 }
 
-function Formulario({ opcoes, inicial, aoEncontrar, aoMudou, comRef }: Props) {
+function Formulario({ opcoes, inicial, aoEncontrar, aoMudou, comRef, comRefCep }: Props) {
   const [valor, setValor] = useState<Endereco>({ ...VAZIO, ...inicial })
   const numero = useRef<HTMLInputElement>(null)
+  const campoCep = useRef<HTMLInputElement>(null)
   const cep = useBuscaCep({
     valor,
     aoMudar: (v) => {
@@ -53,6 +55,7 @@ function Formulario({ opcoes, inicial, aoEncontrar, aoMudou, comRef }: Props) {
     opcoes,
     aoEncontrar,
     refNumero: comRef ? numero : undefined,
+    refCep: comRefCep ? campoCep : undefined,
   })
   const campo = (nome: CampoDoCep) => (
     <input
@@ -66,7 +69,7 @@ function Formulario({ opcoes, inicial, aoEncontrar, aoMudou, comRef }: Props) {
   )
   return (
     <>
-      <input aria-label="cep" value={valor.cep} onChange={(e) => cep.aoMudarCep(e.target.value)} />
+      <input aria-label="cep" ref={campoCep} value={valor.cep} onChange={(e) => cep.aoMudarCep(e.target.value)} />
       {campo('logradouro')}
       {campo('bairro')}
       {campo('cidade')}
@@ -230,6 +233,7 @@ describe('useBuscaCep', () => {
     const s = servico()
     const aoEncontrar = vi.fn()
     render(<Formulario opcoes={s.opcoes} aoEncontrar={aoEncontrar} comRef />)
+    screen.getByLabelText('cep').focus()
     digita('cep', '70040010')
     expect(aoEncontrar).not.toHaveBeenCalled()
     await s.solta('70040010', DF)
@@ -278,5 +282,112 @@ describe('useBuscaCep', () => {
     digita('cep', '70040010')
     await s.solta('70040010', DF)
     expect(valorDe('cidade')).toBe('Brasília')
+  })
+})
+
+/** CEP geral de cidade: o serviço acha, mas sem logradouro nem bairro. */
+const GERAL = { logradouro: '', bairro: '', localidade: 'Pirenópolis', uf: 'GO' }
+
+describe('useBuscaCep: CEP geral de cidade', () => {
+  const buscaDfEDepoisGeral = async (s: ReturnType<typeof servico>, entre?: () => void) => {
+    digita('cep', '70040010')
+    await s.solta('70040010', DF)
+    entre?.()
+    digita('cep', '72980000')
+    await s.solta('72980000', GERAL)
+  }
+
+  it('limpa o logradouro e o bairro que vieram do CEP anterior', async () => {
+    const s = servico()
+    render(<Formulario opcoes={s.opcoes} inicial={{ numero: '12' }} />)
+    await buscaDfEDepoisGeral(s)
+    expect([valorDe('logradouro'), valorDe('bairro'), valorDe('cidade'), valorDe('uf')]).toEqual(['', '', 'Pirenópolis', 'GO'])
+    expect(valorDe('numero')).toBe('12')
+    expect(sugestao()).toBeNull()
+  })
+
+  it('mantém o que a pessoa digitou por cima do CEP anterior, sem sugestão vazia', async () => {
+    const s = servico()
+    render(<Formulario opcoes={s.opcoes} />)
+    await buscaDfEDepoisGeral(s, () => digita('logradouro', 'Minha rua'))
+    expect(valorDe('logradouro')).toBe('Minha rua')
+    expect(valorDe('bairro')).toBe('')
+    expect(sugestao()).toBeNull()
+  })
+
+  it('não apaga o que não veio de um CEP (digitado antes ou carregado no formulário)', async () => {
+    const s = servico()
+    render(<Formulario opcoes={s.opcoes} inicial={{ logradouro: 'Rua do cadastro' }} />)
+    digita('bairro', 'Meu bairro')
+    digita('cep', '72980000')
+    await s.solta('72980000', GERAL)
+    expect([valorDe('logradouro'), valorDe('bairro'), valorDe('cidade')]).toEqual(['Rua do cadastro', 'Meu bairro', 'Pirenópolis'])
+    expect(sugestao()).toBeNull()
+  })
+
+  it('campo digitado, apagado e preenchido pelo CEP é valor do CEP: é limpo', async () => {
+    const s = servico()
+    render(<Formulario opcoes={s.opcoes} />)
+    digita('bairro', 'x')
+    digita('bairro', '')
+    await buscaDfEDepoisGeral(s)
+    expect(valorDe('bairro')).toBe('')
+  })
+
+  it('texto que a pessoa redigitou igual ao do CEP é dela: não é apagado', async () => {
+    const s = servico()
+    render(<Formulario opcoes={s.opcoes} />)
+    await buscaDfEDepoisGeral(s, () => {
+      digita('bairro', '')
+      digita('bairro', 'Asa Norte')
+    })
+    expect(valorDe('bairro')).toBe('Asa Norte')
+    expect(valorDe('logradouro')).toBe('')
+  })
+
+  it('sugestão aplicada passa a ser valor do CEP: é limpa', async () => {
+    const s = servico()
+    render(<Formulario opcoes={s.opcoes} />)
+    digita('logradouro', 'Minha rua')
+    await buscaDfEDepoisGeral(s, () => clica('aplicar'))
+    expect(valorDe('logradouro')).toBe('')
+  })
+})
+
+describe('useBuscaCep: foco no número', () => {
+  for (const comRefCep of [true, false]) {
+    describe(comRefCep ? 'com refCep' : 'sem refCep', () => {
+      it.each([
+        ['continua no CEP: vai para o número', 'cep', 'numero'],
+        ['já foi para outro campo: fica onde está', 'cidade', 'cidade'],
+      ])('o foco %s, e aoEncontrar é chamado', async (_, depois, final) => {
+        const s = servico()
+        const aoEncontrar = vi.fn()
+        render(<Formulario opcoes={s.opcoes} aoEncontrar={aoEncontrar} comRef comRefCep={comRefCep} />)
+        screen.getByLabelText('cep').focus()
+        digita('cep', '70040010')
+        screen.getByLabelText(depois).focus()
+        await s.solta('70040010', DF)
+        expect(screen.getByLabelText(final)).toHaveFocus()
+        expect(aoEncontrar).toHaveBeenCalledTimes(1)
+      })
+
+      it('CEP posto por código, sem foco no campo: não puxa o foco', async () => {
+        const s = servico()
+        render(<Formulario opcoes={s.opcoes} comRef comRefCep={comRefCep} />)
+        digita('cep', '70040010')
+        await s.solta('70040010', DF)
+        expect(document.body).toHaveFocus()
+      })
+    })
+  }
+
+  it('com refCep vale o campo do CEP, não o elemento que tinha o foco ao buscar', async () => {
+    const s = servico()
+    render(<Formulario opcoes={s.opcoes} comRef comRefCep />)
+    screen.getByLabelText('cidade').focus()
+    digita('cep', '70040010')
+    await s.solta('70040010', DF)
+    expect(screen.getByLabelText('cidade')).toHaveFocus()
   })
 })

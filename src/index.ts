@@ -16,3 +16,4 @@ export { buildRestUrl } from './rest'
 export type { RestParams, RestParamValue } from './rest'
 
 export * from './endereco'
+export * from './verificacao'

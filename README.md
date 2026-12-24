@@ -88,7 +88,8 @@ import { useBuscaCep } from '@v3rtech/v3r-front/endereco'
 export function Endereco() {
   const [valor, setValor] = useState({ cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' })
   const numero = useRef(null)
-  const cep = useBuscaCep({ valor, aoMudar: setValor, refNumero: numero })
+  const campoCep = useRef(null)
+  const cep = useBuscaCep({ valor, aoMudar: setValor, refCep: campoCep, refNumero: numero })
 
   // campos que o CEP preenche: avise o hook quando a pessoa digitar
   const preenchido = (campo, rotulo) => (
@@ -115,7 +116,7 @@ export function Endereco() {
       <legend>Endereço</legend>
       <label>
         CEP
-        <input inputMode="numeric" autoComplete="postal-code" value={valor.cep} onChange={(e) => cep.aoMudarCep(e.target.value)} />
+        <input ref={campoCep} inputMode="numeric" autoComplete="postal-code" value={valor.cep} onChange={(e) => cep.aoMudarCep(e.target.value)} />
       </label>
       {/* a região precisa existir sempre, mesmo vazia, para o leitor de tela anunciar a mudança */}
       <p aria-live="polite">{cep.mensagem}</p>
@@ -143,6 +144,77 @@ export function Endereco() {
 
 `valor.cep` fica formatado (`70040-010`). Falha, demora ou CEP desconhecido só
 mudam a mensagem: nada trava. As regras completas estão no contrato.
+
+- **CEP geral de cidade** (vem sem rua e bairro): a rua e o bairro que o CEP
+  anterior tinha preenchido são limpos; o que a pessoa digitou continua.
+- **Foco:** só vai para o número se a pessoa ainda estiver no campo do CEP
+  quando a resposta chega. Passe `refCep`, e não desabilite o campo do CEP
+  durante a busca (campo desabilitado perde o foco; use `readOnly`).
+
+## Verificação contra robô
+
+`@v3rtech/v3r-front/verificacao` protege formulário público, sem sessão: o
+navegador faz um pequeno cálculo (1 a 3 s num celular comum), sem imagem, sem
+script de terceiro e **sem CSS**. O servidor é a rota do plugin, montada com a
+v3r-core. Exige página em HTTPS (ou `localhost`).
+
+```jsx
+import { useState } from 'react'
+import { buildRestUrl } from '@v3rtech/v3r-front/pure'
+import { VerificacaoHumana, CABECALHO_PROVA_HUMANA } from '@v3rtech/v3r-front/verificacao'
+
+// `raiz` é o rest_url() que o PHP entrega à tela. buildRestUrl acerta o
+// endereço com os dois tipos de link permanente; não concatene à mão.
+export function Contato({ raiz }) {
+  const [email, setEmail] = useState('')
+  const [prova, setProva] = useState(null)
+  const [envio, setEnvio] = useState(0)
+
+  async function enviar(evento) {
+    evento.preventDefault()
+    await fetch(buildRestUrl(raiz, 'meu-plugin/v1', 'contato'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', [CABECALHO_PROVA_HUMANA]: prova },
+      body: JSON.stringify({ email }),
+    })
+    // cada prova vale uma vez: trocar a `key` pede outra, deu certo ou não
+    setEnvio(envio + 1)
+  }
+
+  return (
+    <form onSubmit={enviar}>
+      <label>
+        Seu e-mail
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <VerificacaoHumana
+        key={envio}
+        finalidade="contato-enviar"
+        urlDesafio={buildRestUrl(raiz, 'meu-plugin/v1', 'prova-humana/desafio')}
+        aoProva={setProva}
+      />
+      <button type="submit" disabled={!prova}>Enviar</button>
+    </form>
+  )
+}
+```
+
+A prova vai no cabeçalho `X-V3R-Prova-Humana` (como acima) **ou** no campo
+`provaHumana` do corpo: `JSON.stringify({ email, provaHumana: prova })`. O
+componente também põe um campo oculto `provaHumana` no formulário.
+
+Para desenhar o estado do seu jeito, use o hook no lugar do componente:
+
+```jsx
+import { useProvaHumana } from '@v3rtech/v3r-front/verificacao'
+
+const { fase, prova, mensagem, renovar } = useProvaHumana({ finalidade: 'contato-enviar', urlDesafio })
+
+// fase: 'verificando' | 'pronto' | 'falhou'
+<p aria-live="polite">{mensagem}</p>
+{fase === 'falhou' && <button type="button" onClick={renovar}>Tentar de novo</button>}
+// depois de cada envio, chame renovar()
+```
 
 O contrato completo — propriedades, forma da árvore, cor de destaque e a régua
 de tamanhos — está em `docs/contrato-do-pacote.md`.

@@ -4,7 +4,8 @@
 //
 //  A. `@v3rtech/v3r-front/pure` (V3RFront-Code#1): quem importa só as funções
 //     puras NÃO leva o CSS do pacote; o import principal continua levando.
-//     O mesmo vale para `/endereco` (V3RFront-Code#5), que tem hook React.
+//     O mesmo vale para `/endereco` (V3RFront-Code#5), que tem hook React, e
+//     para `/verificacao`, que tem hook e componente.
 //  B. `cascadeFix` com várias entradas (V3RCore-Code#47): cada CSS ancorado só
 //     na raiz da própria entrada, e o CSS da entrada sem raiz declarada
 //     idêntico, byte a byte, ao do build sem `cascadeFix`.
@@ -138,6 +139,45 @@ try {
     `consumidor que importa só /endereco não recebe CSS nem fonte (CSS: ${kb(totalCssBytes(onlyEndereco))})`,
     `consumidor que importa só /endereco recebeu CSS ou fonte: ${[...onlyEndereco.keys()].join(', ')}`
   )
+
+  const onlyVerificacao = await buildConsumer({
+    files: {
+      'main.js':
+        "import { VerificacaoHumana, useProvaHumana, resolverProvaHumanaNoNavegador } from '@v3rtech/v3r-front/verificacao'\n" +
+        'console.log(VerificacaoHumana, useProvaHumana, resolverProvaHumanaNoNavegador)\n',
+    },
+    input: { main: 'main.js' },
+  })
+  const jsVerificacao = [...onlyVerificacao.entries()].filter(([f]) => f.endsWith('.js'))
+  check(
+    cssFiles(onlyVerificacao).length === 0 && ![...onlyVerificacao.keys()].some((f) => f.endsWith('.woff2')),
+    `consumidor que importa só /verificacao não recebe CSS nem fonte (CSS: ${kb(totalCssBytes(onlyVerificacao))}, JS sem React: ${kb(jsVerificacao.reduce((n, [, b]) => n + b.length, 0))})`,
+    `consumidor que importa só /verificacao recebeu CSS ou fonte: ${[...onlyVerificacao.keys()].join(', ')}`
+  )
+
+  // Tipos de `/verificacao`.
+  {
+    counter += 1
+    const dir = resolve(workspace, `consumer-${counter}`)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(
+      resolve(dir, 'uso.ts'),
+      "import { useProvaHumana } from '@v3rtech/v3r-front/verificacao'\n" +
+        'export function usar(urlDesafio: string): string | null {\n' +
+        "  return useProvaHumana({ finalidade: 'contato-enviar', urlDesafio }).prova\n" +
+        '}\n'
+    )
+    writeFileSync(
+      resolve(dir, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: 'esnext', moduleResolution: 'bundler', target: 'es2022', lib: ['es2022', 'dom'], skipLibCheck: true, types: [] }, include: ['uso.ts'] })
+    )
+    try {
+      execFileSync(process.execPath, [resolve(root, 'node_modules/typescript/bin/tsc'), '-p', dir], { stdio: 'pipe', encoding: 'utf8' })
+      ok('tipos de @v3rtech/v3r-front/verificacao resolvem num consumidor TypeScript estrito')
+    } catch (error) {
+      fail(`tipos de @v3rtech/v3r-front/verificacao não resolvem: ${error.stdout ?? error.message}`)
+    }
+  }
 
   // O subcaminho também precisa resolver TIPOS (campo `types` do `exports`).
   {

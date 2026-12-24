@@ -39,8 +39,16 @@ export interface EntradaBuscaCep<T extends ValorEnderecoCep> {
   opcoes?: OpcoesBuscaCep
   /** Chamado depois de preencher, só quando o CEP é encontrado. */
   aoEncontrar?: (endereco: EnderecoPorCep) => void
-  /** Campo que recebe o foco quando o CEP é encontrado (o número). */
+  /**
+   * Campo que recebe o foco quando o CEP é encontrado (o número). Só recebe se
+   * o foco ainda estiver no campo do CEP quando a resposta chega.
+   */
   refNumero?: { readonly current: { focus: () => void } | null }
+  /**
+   * O campo do CEP. Sem ele, vale o elemento que tinha o foco na última chamada
+   * de `aoMudarCep`.
+   */
+  refCep?: { readonly current: Element | null }
 }
 
 export interface SaidaBuscaCep {
@@ -58,6 +66,14 @@ export interface SaidaBuscaCep {
 }
 
 const CAMPOS: readonly CampoDoCep[] = ['logradouro', 'bairro', 'cidade', 'uf']
+/** Os que um CEP geral de cidade traz vazios (cidade e UF sempre vêm). */
+const PODEM_VIR_VAZIOS: readonly CampoDoCep[] = ['logradouro', 'bairro']
+
+/** Elemento com o foco agora; `null` quando não é nenhum (o `body`). */
+const focado = (): Element | null => {
+  const el = document.activeElement
+  return el === document.body ? null : el
+}
 
 const MENSAGENS = {
   ocioso: '',
@@ -101,6 +117,9 @@ export function useBuscaCep<T extends ValorEnderecoCep>(entrada: EntradaBuscaCep
   const propostaAtual = useRef(proposta)
   propostaAtual.current = proposta
   const editados = useRef(new Set<CampoDoCep>())
+  // o que o hook escreveu a partir de um CEP e a pessoa não mexeu depois
+  const doCep = useRef(new Map<CampoDoCep, string>())
+  const focoAoBuscar = useRef<Element | null>(null)
   const busca = useRef(0)
   const ultimoBuscado = useRef<string | null>(null)
   const montado = useRef(true)
@@ -119,6 +138,20 @@ export function useBuscaCep<T extends ValorEnderecoCep>(entrada: EntradaBuscaCep
     atual.current = novo
     entradaAtual.current.aoMudar(novo)
   }, [])
+
+  // grava valores que vieram de um CEP: deixam de contar como digitados
+  const preencher = useCallback(
+    (campos: Partial<Record<CampoDoCep, string>>) => {
+      for (const campo of CAMPOS) {
+        const novo = campos[campo]
+        if (novo === undefined) continue
+        editados.current.delete(campo)
+        doCep.current.set(campo, novo)
+      }
+      mudar(campos)
+    },
+    [mudar],
+  )
 
   const buscarCep = useCallback(
     (cep: string) => {
@@ -148,7 +181,15 @@ export function useBuscaCep<T extends ValorEnderecoCep>(entrada: EntradaBuscaCep
           for (const campo of CAMPOS) {
             const novo = r.endereco[campo]
             const tem = texto(atual.current[campo])
-            if (!novo || tem === novo) continue
+            if (!novo) {
+              // CEP geral de cidade: a rua e o bairro do CEP anterior não são deste
+              if (PODEM_VIR_VAZIOS.includes(campo) && tem !== '' && doCep.current.get(campo) === tem) vindo[campo] = ''
+              continue
+            }
+            if (tem === novo) {
+              if (!editados.current.has(campo)) doCep.current.set(campo, novo)
+              continue
+            }
             const daPessoa = editados.current.has(campo) || tem !== texto(aoConsultar[campo])
             if (tem.trim() !== '' && daPessoa) perguntar[campo] = novo
             else vindo[campo] = novo
@@ -156,18 +197,22 @@ export function useBuscaCep<T extends ValorEnderecoCep>(entrada: EntradaBuscaCep
           setSituacao({ estado: 'encontrado', cep })
           if (Object.keys(perguntar).length > 0) setProposta({ cep, campos: perguntar })
           // nada a preencher: não chama aoMudar, para não marcar o formulário como alterado à toa
-          if (Object.keys(vindo).length > 0) mudar(vindo)
-          entradaAtual.current.refNumero?.current?.focus()
+          if (Object.keys(vindo).length > 0) preencher(vindo)
+          // o foco só vai ao número se a pessoa ainda está no campo do CEP
+          const { refCep, refNumero } = entradaAtual.current
+          const campoCep = refCep ? refCep.current : focoAoBuscar.current
+          if (campoCep && campoCep === focado()) refNumero?.current?.focus()
           entradaAtual.current.aoEncontrar?.(r.endereco)
         })
     },
-    [mudar],
+    [preencher],
   )
 
   const aoMudarCep = useCallback(
     (digitado: string) => {
       const antes = digitosDoCep(atual.current.cep)
       const cep = digitosDoCep(digitado)
+      focoAoBuscar.current = focado()
       mudar({ cep: formatarCep(cep) })
       if (cep.length === 8 && validarFormatoCep(cep)) {
         // o mesmo CEP, sem ter mudado desde a última busca, não é buscado de novo
@@ -184,6 +229,7 @@ export function useBuscaCep<T extends ValorEnderecoCep>(entrada: EntradaBuscaCep
 
   const marcarEditado = useCallback((campo: CampoDoCep) => {
     editados.current.add(campo)
+    doCep.current.delete(campo)
   }, [])
 
   const encerrarProposta = useCallback((descartada: boolean) => {
@@ -195,11 +241,10 @@ export function useBuscaCep<T extends ValorEnderecoCep>(entrada: EntradaBuscaCep
   const aplicarSugestao = useCallback(() => {
     const p = propostaAtual.current
     if (!p || p.cep !== digitosDoCep(atual.current.cep)) return
-    // o que passa a estar no campo veio do CEP: o próximo CEP pode trocar
-    for (const campo of CAMPOS) if (p.campos[campo] !== undefined) editados.current.delete(campo)
     encerrarProposta(false)
-    mudar(p.campos)
-  }, [mudar, encerrarProposta])
+    // o que passa a estar no campo veio do CEP: o próximo CEP pode trocar
+    preencher(p.campos)
+  }, [preencher, encerrarProposta])
 
   const descartarSugestao = useCallback(() => {
     if (propostaAtual.current) encerrarProposta(true)

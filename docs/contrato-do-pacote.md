@@ -413,6 +413,7 @@ useBuscaCep<T extends { cep; logradouro; bairro; cidade; uf }>({
   opcoes?: { fetch?, tempoLimiteMs?, url?, cache? },
   aoEncontrar?: (endereco: EnderecoPorCep) => void,
   refNumero?: { current: { focus(): void } | null },
+  refCep?: { current: Element | null },
 }): {
   estado: 'ocioso' | 'buscando' | 'encontrado' | 'nao_encontrado' | 'invalido' | 'falha'
   mensagem: string   // para região aria-live; vazia quando ocioso
@@ -431,14 +432,55 @@ Regras:
 - Com o CEP encontrado, é preenchido o campo vazio ou que a pessoa não digitou
   (inclusive o que veio de um registro carregado ou do CEP anterior). Campo
   digitado com valor diferente vira `sugestao`; `aplicarSugestao` aplica todas.
-- Campo que o CEP não traz (CEP geral de cidade vem sem logradouro e bairro)
-  **não é apagado**.
+- **CEP geral de cidade** (encontrado sem logradouro e/ou bairro): o logradouro
+  e o bairro que o hook preencheu por um CEP anterior são limpos. Ficam, sem
+  sugestão, o que a pessoa digitou e o que nunca veio de um CEP nesta montagem
+  (inclusive o de um registro carregado).
 - "Digitado" é o que o plugin informou por `marcarEditado`. O registro vale
   enquanto o componente estiver montado: ao trocar de cadastro no mesmo
   formulário, remonte-o (`key`).
 - Resposta de CEP anterior, ou que chega depois de desmontar, é ignorada. Não
   encontrado, demora ou falha só mudam `estado` e `mensagem`.
-- Ao encontrar, o foco vai para `refNumero` e `aoEncontrar` é chamado.
+- Ao encontrar, `aoEncontrar` é chamado sempre. O foco vai para `refNumero`
+  **só se ainda estiver no campo do CEP** quando a resposta chega. O campo é
+  `refCep`; sem ele, vale o elemento que tinha o foco na última chamada de
+  `aoMudarCep` (sem foco nenhum naquele momento, o foco não é movido).
+
+### Subcaminho `@v3rtech/v3r-front/verificacao` — verificação contra robô
+
+Prova de trabalho no navegador para formulário público, sem terceiro e **sem
+CSS**. Cliente copiado fiel da V3RLib (`VerificacaoHumana`); o servidor é a
+v3r-core. O formato é o mesmo nos dois lados:
+
+- Desafio: `GET <rota do plugin>/prova-humana/desafio?finalidade=...`, sem
+  cookie nem cache, respondendo `{ desafio, dificuldade, expiraEm }` (`expiraEm`
+  em milissegundos).
+- Prova: `"<desafio>:<numero>"` tal que o SHA-256 dela comece com `dificuldade`
+  bits zerados. Vale uma vez.
+- Envio: cabeçalho `X-V3R-Prova-Humana` ou campo `provaHumana`.
+
+```ts
+useProvaHumana({
+  finalidade: string,
+  urlDesafio?: string,   // endereço pronto (buildRestUrl); a finalidade é acrescentada se faltar
+  obterDesafio?: (finalidade) => Promise<{ desafio, dificuldade, expiraEm }>,
+  aoProva?: (prova: string | null) => void,
+}): { fase: 'verificando' | 'pronto' | 'falhou', prova: string | null, mensagem: string, renovar(): void }
+
+<VerificacaoHumana {...os mesmos} nome="provaHumana" className="..." />
+
+resolverProvaHumanaNoNavegador(desafio, dificuldade, sinal?): Promise<string>
+buscarDesafioProvaHumana(urlDesafio, finalidade, { fetch? }?): Promise<Desafio>
+CABECALHO_PROVA_HUMANA, CAMPO_PROVA_HUMANA
+```
+
+- Calcula em lotes, na própria página, sem worker. Desmontar interrompe.
+- A 5 s do vencimento pede outro desafio; enquanto verifica, `prova` é `null`.
+- Sem Web Crypto (página sem HTTPS), desafio indisponível ou fora do formato:
+  `falhou`, com "Tentar de novo". `renovar()` também serve depois de cada envio.
+- O componente não tem CSS próprio: só a disposição em linha, em `style`; texto
+  e botão herdam o tema. A classe é `v3r-verificacao-humana`.
+
 
 ### `FamilyHeader`
 
