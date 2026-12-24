@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 Até a v0.8.0 o histórico do pacote está no índice de componentes da família (`V3RCore-Code/docs/componentes-da-familia.md`) e nas issues de cada versão.
 
+## [0.10.0] — 2026-12-24
+
+### Adicionado
+- **Endereço pelo CEP** (V3RFront-Code#5, pedido do V3RProp#144): ao completar o CEP, o formulário do plugin preenche logradouro, bairro, cidade e UF, e o foco vai ao número. O que a pessoa já digitou não é trocado sem perguntar: o plugin recebe a sugestão e oferece aplicar ou descartar. CEP não encontrado, demora ou falha só mostram um aviso e não impedem digitar nem salvar. Resposta atrasada de um CEP anterior é ignorada. Só o CEP sai para o serviço público (ViaCEP), sem cookie e sem a página de origem. A busca vem separada da tela: o plugin usa os próprios campos.
+- **Caminho de importação `@v3rtech/v3r-front/endereco`**, sem CSS, para usar a busca em página pública do site (shortcode) sem carregar os estilos do painel. As funções sem tela também saem pelo `/pure`.
+
 ## [0.9.1] — 2026-12-19
 
 ### Corrigido

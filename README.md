@@ -76,5 +76,73 @@ Só as funções puras (`canOpen`, `buildRestUrl`), sem o CSS dos componentes:
 consumidor use `base: './'` — a fonte Exo 2 é arquivo, copiado para o `dist`
 dele, e o caminho precisa ser relativo ao CSS enfileirado.
 
+## Endereço pelo CEP
+
+`@v3rtech/v3r-front/endereco` traz o hook `useBuscaCep` e as funções de CEP, **sem
+CSS** (serve à página pública de um shortcode). Os campos são do plugin:
+
+```jsx
+import { useRef, useState } from 'react'
+import { useBuscaCep } from '@v3rtech/v3r-front/endereco'
+
+export function Endereco() {
+  const [valor, setValor] = useState({ cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' })
+  const numero = useRef(null)
+  const cep = useBuscaCep({ valor, aoMudar: setValor, refNumero: numero })
+
+  // campos que o CEP preenche: avise o hook quando a pessoa digitar
+  const preenchido = (campo, rotulo) => (
+    <label>
+      {rotulo}
+      <input
+        value={valor[campo]}
+        onChange={(e) => {
+          cep.marcarEditado(campo)
+          setValor({ ...valor, [campo]: e.target.value })
+        }}
+      />
+    </label>
+  )
+  const livre = (campo, rotulo, ref) => (
+    <label>
+      {rotulo}
+      <input ref={ref} value={valor[campo]} onChange={(e) => setValor({ ...valor, [campo]: e.target.value })} />
+    </label>
+  )
+
+  return (
+    <fieldset>
+      <legend>Endereço</legend>
+      <label>
+        CEP
+        <input inputMode="numeric" autoComplete="postal-code" value={valor.cep} onChange={(e) => cep.aoMudarCep(e.target.value)} />
+      </label>
+      {/* a região precisa existir sempre, mesmo vazia, para o leitor de tela anunciar a mudança */}
+      <p aria-live="polite">{cep.mensagem}</p>
+      {cep.sugestao && (
+        <div>
+          <ul>
+            {Object.entries(cep.sugestao).map(([campo, { atual, novo }]) => (
+              <li key={campo}>{campo}: trocar "{atual}" por "{novo}"</li>
+            ))}
+          </ul>
+          <button type="button" onClick={cep.aplicarSugestao}>Usar o do CEP</button>
+          <button type="button" onClick={cep.descartarSugestao}>Manter o que digitei</button>
+        </div>
+      )}
+      {preenchido('logradouro', 'Logradouro')}
+      {livre('numero', 'Número', numero)}
+      {livre('complemento', 'Complemento')}
+      {preenchido('bairro', 'Bairro')}
+      {preenchido('cidade', 'Cidade')}
+      {preenchido('uf', 'UF')}
+    </fieldset>
+  )
+}
+```
+
+`valor.cep` fica formatado (`70040-010`). Falha, demora ou CEP desconhecido só
+mudam a mensagem: nada trava. As regras completas estão no contrato.
+
 O contrato completo — propriedades, forma da árvore, cor de destaque e a régua
 de tamanhos — está em `docs/contrato-do-pacote.md`.

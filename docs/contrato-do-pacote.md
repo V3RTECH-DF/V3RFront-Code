@@ -378,8 +378,10 @@ componentes (`import './v3r-front.css'` incondicional na variante `browser`) —
 medido no V3RHelp: o CSS final do painel foi de 38,45KB para 114,35KB só por
 adotar a guarda de rota. O subcaminho **`@v3rtech/v3r-front/pure`** exporta só as
 funções puras — `canOpen` (+ `AccessMap`) e `buildRestUrl` (+ `RestParams`,
-`RestParamValue`) — e **nunca** importa CSS, React ou componente. Quem adota só a
-guarda de rota ou só a montagem de chamada REST importa dele.
+`RestParamValue`) —, mais as funções de CEP (`digitosDoCep`, `formatarCep`,
+`validarFormatoCep`, `buscarEnderecoPorCep`; V3RFront-Code#5), e **nunca** importa
+CSS, React ou componente. Quem adota só a guarda de rota, a montagem de chamada
+REST ou as funções de CEP importa dele.
 
 O nome é `pure` (e não `access`) porque o subcaminho abriga também a montagem de
 URL REST, que nada tem a ver com acesso. Função pura nova do pacote entra em
@@ -389,6 +391,54 @@ O import principal **não mudou**: continua exportando tudo (inclusive as funç�
 puras) e continuando a levar o CSS, como antes. Quem importa só `/pure` não
 recebe CSS nem fonte; o `scripts/verify-consumers.mjs` reprova o build se isso
 deixar de valer (e confere que os tipos resolvem num consumidor TypeScript).
+
+### Subcaminho `@v3rtech/v3r-front/endereco` — endereço pelo CEP (V3RFront-Code#5)
+
+Busca o endereço pelo CEP, **sem tela**: o plugin tem os próprios campos. Exporta
+`useBuscaCep` (hook) e as funções puras `digitosDoCep`, `formatarCep`,
+`validarFormatoCep` e `buscarEnderecoPorCep`. **Não leva CSS** — pode ser usado na
+página pública de um shortcode. React é o do consumidor. O import principal também
+exporta tudo isso; o `/pure` exporta só as funções puras.
+
+As funções puras são cópia fiel de `@v3rtech-df/brasil` (V3RLib): ViaCEP,
+tempo-limite de 4000 ms, até 200 CEPs guardados, **só o CEP sai** (sem cookie,
+referência da página ou corpo) e nunca lançam. Plugin cujo site restrinja
+conexões por política de conteúdo precisa liberar `viacep.com.br` ou passar
+`opcoes.url`.
+
+```ts
+useBuscaCep<T extends { cep; logradouro; bairro; cidade; uf }>({
+  valor: T,
+  aoMudar: (novoValor: T) => void,
+  opcoes?: { fetch?, tempoLimiteMs?, url?, cache? },
+  aoEncontrar?: (endereco: EnderecoPorCep) => void,
+  refNumero?: { current: { focus(): void } | null },
+}): {
+  estado: 'ocioso' | 'buscando' | 'encontrado' | 'nao_encontrado' | 'invalido' | 'falha'
+  mensagem: string   // para região aria-live; vazia quando ocioso
+  aoMudarCep: (texto: string) => void
+  marcarEditado: (campo: 'logradouro' | 'bairro' | 'cidade' | 'uf') => void
+  sugestao: { [campo]?: { atual: string, novo: string } } | null
+  aplicarSugestao: () => void
+  descartarSugestao: () => void
+}
+```
+
+Regras:
+
+- `valor.cep` fica **formatado** (`70040-010`); para gravar só os números, use
+  `digitosDoCep`. `endereco.cep` (em `aoEncontrar`) vem com os 8 dígitos.
+- Com o CEP encontrado, é preenchido o campo vazio ou que a pessoa não digitou
+  (inclusive o que veio de um registro carregado ou do CEP anterior). Campo
+  digitado com valor diferente vira `sugestao`; `aplicarSugestao` aplica todas.
+- Campo que o CEP não traz (CEP geral de cidade vem sem logradouro e bairro)
+  **não é apagado**.
+- "Digitado" é o que o plugin informou por `marcarEditado`. O registro vale
+  enquanto o componente estiver montado: ao trocar de cadastro no mesmo
+  formulário, remonte-o (`key`).
+- Resposta de CEP anterior, ou que chega depois de desmontar, é ignorada. Não
+  encontrado, demora ou falha só mudam `estado` e `mensagem`.
+- Ao encontrar, o foco vai para `refNumero` e `aoEncontrar` é chamado.
 
 ### `FamilyHeader`
 

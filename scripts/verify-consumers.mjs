@@ -4,6 +4,7 @@
 //
 //  A. `@v3rtech/v3r-front/pure` (V3RFront-Code#1): quem importa só as funções
 //     puras NÃO leva o CSS do pacote; o import principal continua levando.
+//     O mesmo vale para `/endereco` (V3RFront-Code#5), que tem hook React.
 //  B. `cascadeFix` com várias entradas (V3RCore-Code#47): cada CSS ancorado só
 //     na raiz da própria entrada, e o CSS da entrada sem raiz declarada
 //     idêntico, byte a byte, ao do build sem `cascadeFix`.
@@ -124,6 +125,20 @@ try {
     'import principal deixou de levar o CSS do pacote — quebra de retrocompatibilidade'
   )
 
+  const onlyEndereco = await buildConsumer({
+    files: {
+      'main.js':
+        "import { useBuscaCep, buscarEnderecoPorCep, formatarCep } from '@v3rtech/v3r-front/endereco'\n" +
+        'console.log(useBuscaCep, buscarEnderecoPorCep, formatarCep)\n',
+    },
+    input: { main: 'main.js' },
+  })
+  check(
+    cssFiles(onlyEndereco).length === 0 && ![...onlyEndereco.keys()].some((f) => f.endsWith('.woff2')),
+    `consumidor que importa só /endereco não recebe CSS nem fonte (CSS: ${kb(totalCssBytes(onlyEndereco))})`,
+    `consumidor que importa só /endereco recebeu CSS ou fonte: ${[...onlyEndereco.keys()].join(', ')}`
+  )
+
   // O subcaminho também precisa resolver TIPOS (campo `types` do `exports`).
   {
     counter += 1
@@ -145,6 +160,31 @@ try {
       ok('tipos de @v3rtech/v3r-front/pure resolvem num consumidor TypeScript estrito')
     } catch (error) {
       fail(`tipos de @v3rtech/v3r-front/pure não resolvem: ${error.stdout ?? error.message}`)
+    }
+  }
+
+  // Tipos de `/endereco`: o objeto do plugin, com campo a mais, é aceito e volta inteiro.
+  {
+    counter += 1
+    const dir = resolve(workspace, `consumer-${counter}`)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(
+      resolve(dir, 'uso.ts'),
+      "import { useBuscaCep, type ValorEnderecoCep } from '@v3rtech/v3r-front/endereco'\n" +
+        'interface Meu extends ValorEnderecoCep { numero: string }\n' +
+        'export function usar(valor: Meu, aoMudar: (v: Meu) => void): string {\n' +
+        '  return useBuscaCep({ valor, aoMudar }).mensagem\n' +
+        '}\n'
+    )
+    writeFileSync(
+      resolve(dir, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: 'esnext', moduleResolution: 'bundler', target: 'es2022', lib: ['es2022', 'dom'], skipLibCheck: true, types: [] }, include: ['uso.ts'] })
+    )
+    try {
+      execFileSync(process.execPath, [resolve(root, 'node_modules/typescript/bin/tsc'), '-p', dir], { stdio: 'pipe', encoding: 'utf8' })
+      ok('tipos de @v3rtech/v3r-front/endereco resolvem num consumidor TypeScript estrito')
+    } catch (error) {
+      fail(`tipos de @v3rtech/v3r-front/endereco não resolvem: ${error.stdout ?? error.message}`)
     }
   }
 

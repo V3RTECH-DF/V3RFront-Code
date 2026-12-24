@@ -27,6 +27,8 @@ const requiredFiles = [
   'v3r-front.css',
   'pure.js',
   'pure.d.ts',
+  'endereco.js',
+  'endereco.d.ts',
   'assets/exo2-variable-latin.woff2',
 ]
 for (const file of requiredFiles) {
@@ -149,6 +151,16 @@ if (existsSync(purePath)) {
     ok('dist/pure.js não importa React')
   }
   checkNoBuildToolingLeak(purePath, 'dist/pure.js')
+}
+
+// O subcaminho `@v3rtech/v3r-front/endereco` (V3RFront-Code#5): tem hook,
+// então React entra — externo, nunca embutido —, mas CSS não.
+const enderecoPath = resolve(dist, 'endereco.js')
+if (existsSync(enderecoPath)) {
+  checkReactExternal(enderecoPath, 'dist/endereco.js')
+  if (/\.css/i.test(readFileSync(enderecoPath, 'utf8'))) fail('dist/endereco.js referencia CSS — o subcaminho precisa ficar livre disso')
+  else ok('dist/endereco.js não referencia CSS')
+  checkNoBuildToolingLeak(enderecoPath, 'dist/endereco.js')
 }
 
 // A ferramenta de build (`@v3rtech/v3r-front/vite`, PostCSS incluso) não
